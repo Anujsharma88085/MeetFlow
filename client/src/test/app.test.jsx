@@ -1,0 +1,117 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { describe, expect, it, vi } from 'vitest';
+import LandingPage from '../pages/LandingPage';
+import LoginPage from '../pages/LoginPage';
+import SettingsPage from '../pages/SettingsPage';
+import ForgotPasswordPage from '../pages/ForgotPasswordPage';
+import ResetPasswordPage from '../pages/ResetPasswordPage';
+import { AuthProvider } from '../context/AuthContext';
+import { api } from '../services/api';
+
+vi.mock('../services/api', async () => {
+  const actual = await vi.importActual('../services/api');
+  return {
+    ...actual,
+    api: {
+      get: vi.fn(async () => {
+        throw new Error('Not authenticated');
+      }),
+      post: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    },
+  };
+});
+
+describe('MeetFlow Frontend Pages', () => {
+  it('renders LandingPage with headline and Get Started CTA', async () => {
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <LandingPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(api.get).toHaveBeenCalled());
+    expect(
+      screen.getByText(/Turn conversations into completed work\./i)
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Get Started/i).length).toBeGreaterThan(0);
+  });
+
+  it('renders LoginPage with password visibility eye toggle and forgot password link', async () => {
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <LoginPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(api.get).toHaveBeenCalled());
+    const passwordInput = screen.getByLabelText(/^Password$/i);
+    expect(passwordInput).toHaveAttribute('type', 'password');
+
+    const toggleBtn = screen.getByRole('button', { name: /Show password/i });
+    fireEvent.click(toggleBtn);
+    expect(passwordInput).toHaveAttribute('type', 'text');
+
+    fireEvent.click(screen.getByRole('button', { name: /Hide password/i }));
+    expect(passwordInput).toHaveAttribute('type', 'password');
+
+    expect(screen.getByRole('link', { name: /Forgot password\?/i })).toHaveAttribute(
+      'href',
+      '/forgot-password'
+    );
+  });
+
+  it('renders SettingsPage with profile photo upload and password visibility toggles', async () => {
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <SettingsPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(api.get).toHaveBeenCalled());
+    expect(screen.getByText(/Upload Photo/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Current password/i)).toHaveAttribute('type', 'password');
+    expect(screen.getByLabelText(/^New password$/i)).toHaveAttribute('type', 'password');
+    expect(screen.getByLabelText(/Confirm new password/i)).toHaveAttribute('type', 'password');
+    expect(screen.getAllByRole('button', { name: /Show password/i })).toHaveLength(3);
+  });
+
+  it('renders ForgotPasswordPage and ResetPasswordPage cleanly', async () => {
+    render(
+      <MemoryRouter initialEntries={['/forgot-password']}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(api.get).toHaveBeenCalled());
+    expect(screen.getByText(/Forgot your password\?/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Send reset link/i })).toBeInTheDocument();
+
+    render(
+      <MemoryRouter initialEntries={['/reset-password/sampletoken']}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(api.get).toHaveBeenCalled());
+    expect(screen.getByText(/Choose a new password/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Show password/i })).toHaveLength(2);
+  });
+});
