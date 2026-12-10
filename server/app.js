@@ -3,7 +3,9 @@ import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import mongoose from 'mongoose';
+import passport from 'passport';
 import { env } from './config/env.js';
+import { configurePassport } from './config/passport.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import authRoutes from './routes/auth.routes.js';
 import workspaceRoutes from './routes/workspace.routes.js';
@@ -43,6 +45,8 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(cookieParser());
+  configurePassport();
+  app.use(passport.initialize());
 
   app.get('/api/health', (_req, res) => {
     const dbState = mongoose.connection.readyState;

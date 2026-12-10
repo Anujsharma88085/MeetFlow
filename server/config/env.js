@@ -59,8 +59,32 @@ export function buildGeminiModelSequence(primaryModel, fallbackModels = []) {
   return sequence;
 }
 
+export function resolveGoogleCallbackUrl(rawUrl, port = 5000) {
+  const defaultPath = '/api/auth/google/callback';
+  if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    return `http://localhost:${port}${defaultPath}`;
+  }
+  const trimmed = rawUrl.trim();
+  try {
+    const parsed = new URL(trimmed);
+    if (!parsed.pathname || parsed.pathname === '/') {
+      parsed.pathname = defaultPath;
+    }
+    return parsed.toString().replace(/\/$/, '');
+  } catch {
+    return trimmed;
+  }
+}
+
+const port = Number(process.env.PORT) || 5000;
+const googleCallbackUrl = resolveGoogleCallbackUrl(process.env.GOOGLE_CALLBACK_URL, port);
+
+export function isGoogleOAuthConfigured() {
+  return Boolean(env.googleClientId && env.googleClientSecret && env.googleCallbackUrl);
+}
+
 export const env = {
-  port: Number(process.env.PORT) || 5000,
+  port,
   nodeEnv: process.env.NODE_ENV || 'development',
   isProduction: process.env.NODE_ENV === 'production',
   mongodbUri: process.env.MONGODB_URI || '',
@@ -75,6 +99,9 @@ export const env = {
   cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
   cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || '',
   cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || '',
+  googleClientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
+  googleClientSecret: (process.env.GOOGLE_CLIENT_SECRET || '').trim(),
+  googleCallbackUrl,
   appName: process.env.APP_NAME || 'MeetFlow',
   emailFrom: process.env.EMAIL_FROM || 'noreply@meetflow.app',
   emailUsername: process.env.EMAIL_USERNAME || '',

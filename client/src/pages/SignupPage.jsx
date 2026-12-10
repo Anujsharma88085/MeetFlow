@@ -7,6 +7,7 @@ import { getErrorMessage } from '../services/api';
 import { Logo } from '../components/common/Logo';
 import { Button } from '../components/common/Button';
 import { PasswordInput } from '../components/common/PasswordInput';
+import { GoogleAuthButton } from '../components/common/GoogleAuthButton';
 
 export default function SignupPage() {
   const { register: registerUser } = useAuth();
@@ -53,7 +54,7 @@ export default function SignupPage() {
       </div>
 
       <div className="mt-7 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-7 px-6 sm:px-8 rounded-xl border border-slate-200 shadow-xs">
+        <div className="bg-white py-7 px-6 sm:px-8 rounded-xl border border-slate-200 shadow-xs space-y-5">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div>
               <label htmlFor="name" className="block text-sm font-medium text-slate-700 mb-1">
@@ -129,7 +130,17 @@ export default function SignupPage() {
             </Button>
           </form>
 
-          <p className="mt-5 text-center text-sm text-slate-600">
+          <div className="relative flex items-center">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="px-3 text-xs font-medium uppercase tracking-wider text-slate-400">
+              or continue with
+            </span>
+            <div className="flex-grow border-t border-slate-200" />
+          </div>
+
+          <GoogleAuthButton disabled={submitting} />
+
+          <p className="text-center text-sm text-slate-600">
             Already have an account?{' '}
             <Link to="/login" className="font-medium text-emerald-600 hover:text-emerald-700">
               Sign in

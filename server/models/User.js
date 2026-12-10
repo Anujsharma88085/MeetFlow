@@ -21,9 +21,22 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: [true, 'Password is required'],
+      required: [
+        function () {
+          return !this.googleId;
+        },
+        'Password is required',
+      ],
       minlength: [8, 'Password must be at least 8 characters'],
       select: false,
+    },
+    googleId: {
+      type: String,
+      default: undefined,
+    },
+    hasPassword: {
+      type: Boolean,
+      default: true,
     },
     profileImage: {
       type: String,
@@ -61,6 +74,14 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+userSchema.index(
+  { googleId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { googleId: { $type: 'string' } },
+  }
+);
+
 userSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();
   const salt = await bcrypt.genSalt(12);
@@ -69,6 +90,7 @@ userSchema.pre('save', async function (next) {
 });
 
 userSchema.methods.comparePassword = async function (candidatePassword) {
+  if (!this.password) return false;
   return bcrypt.compare(candidatePassword, this.password);
 };
 
@@ -90,6 +112,8 @@ userSchema.methods.toSafeObject = function () {
     profileImage: this.profileImage,
     jobTitle: this.jobTitle,
     activeWorkspace: this.activeWorkspace,
+    hasPassword: Boolean(this.hasPassword),
+    googleConnected: Boolean(this.googleId),
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   };

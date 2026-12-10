@@ -38,6 +38,13 @@ export async function loginUser({ email, password }) {
     throw new AppError('Invalid email or password.', 401);
   }
 
+  if (!user.password) {
+    throw new AppError(
+      'This account uses Google Sign-In. Please continue with Google or reset your password.',
+      401
+    );
+  }
+
   const isMatch = await user.comparePassword(password);
   if (!isMatch) {
     throw new AppError('Invalid email or password.', 401);
@@ -159,16 +166,22 @@ export async function changeUserPassword(userId, { currentPassword, newPassword 
     throw new AppError('User not found.', 404);
   }
 
-  const isCurrentValid = await user.comparePassword(currentPassword);
-  if (!isCurrentValid) {
-    throw new AppError('Current password is incorrect.', 401);
-  }
+  if (user.password) {
+    if (!currentPassword) {
+      throw new AppError('Current password is required.', 400);
+    }
+    const isCurrentValid = await user.comparePassword(currentPassword);
+    if (!isCurrentValid) {
+      throw new AppError('Current password is incorrect.', 401);
+    }
 
-  if (currentPassword === newPassword) {
-    throw new AppError('New password must be different from your current password.', 400);
+    if (currentPassword === newPassword) {
+      throw new AppError('New password must be different from your current password.', 400);
+    }
   }
 
   user.password = newPassword;
+  user.hasPassword = true;
   await user.save();
 
   return user.toSafeObject();
@@ -235,9 +248,140 @@ export async function resetPasswordWithToken(rawToken, newPassword) {
   }
 
   user.password = newPassword;
+  user.hasPassword = true;
   user.passwordResetToken = null;
   user.passwordResetExpires = null;
   await user.save();
 
   return getAuthContext(user._id);
+}
+
+async function ensureDefaultWorkspaceForUser(user) {
+  const existingWorkspace = await Workspace.findOne({ 'members.user': user._id }).sort({
+    createdAt: 1,
+  });
+
+  if (existingWorkspace) {
+    if (!user.activeWorkspace) {
+      user.activeWorkspace = existingWorkspace._id;
+      await user.save();
+    }
+    return existingWorkspace;
+  }
+
+  const workspace = await Workspace.create({
+    name: `${user.name}'s Workspace`,
+    owner: user._id,
+    members: [{ user: user._id, role: 'OWNER' }],
+  });
+
+  user.activeWorkspace = workspace._id;
+  await user.save();
+  return workspace;
+}
+
+function normalizeGoogleDisplayName(rawName, email) {
+  const cleaned = String(rawName || '').trim();
+  if (cleaned.length >= 2) {
+    return cleaned.slice(0, 100);
+  }
+  const emailPrefix = String(email || 'User')
+    .split('@')[0]
+    .replace(/[^a-zA-Z0-9._-\s]/g, '')
+    .trim();
+  if (emailPrefix.length >= 2) {
+    return emailPrefix.slice(0, 100);
+  }
+  return 'MeetFlow User';
+}
+
+export async function findOrCreateGoogleUser({
+  googleId,
+  email,
+  emailVerified,
+  name,
+  profileImage,
+}) {
+  if (!googleId) {
+    throw new AppError('Google account identifier is missing.', 400);
+  }
+
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (!normalizedEmail) {
+    throw new AppError('Google account did not provide an email address.', 400);
+  }
+
+  if (!emailVerified) {
+    throw new AppError(
+      'Your Google email address must be verified before signing in.',
+      403,
+      { code: 'unverified_email' }
+    );
+  }
+
+  // Case 2: Existing Google-linked user
+  let user = await User.findOne({ googleId });
+  if (user) {
+    if (!user.profileImage && profileImage) {
+      user.profileImage = profileImage;
+      await user.save();
+    }
+    await ensureDefaultWorkspaceForUser(user);
+    return user;
+  }
+
+  // Case 3: Existing email/password user -> safe linking (preserve password)
+  user = await User.findOne({ email: normalizedEmail });
+  if (user) {
+    if (user.googleId && user.googleId !== googleId) {
+      throw new AppError(
+        'This email is already linked to a different Google account.',
+        409,
+        { code: 'account_conflict' }
+      );
+    }
+
+    user.googleId = googleId;
+    if (!user.profileImage && profileImage) {
+      user.profileImage = profileImage;
+    }
+    await user.save();
+    await ensureDefaultWorkspaceForUser(user);
+    return user;
+  }
+
+  // Case 1: New Google user (handle concurrent duplicate insert safely)
+  const safeName = normalizeGoogleDisplayName(name, normalizedEmail);
+  try {
+    user = await User.create({
+      name: safeName,
+      email: normalizedEmail,
+      googleId,
+      profileImage: profileImage || null,
+      hasPassword: false,
+    });
+  } catch (err) {
+    if (err?.code === 11000) {
+      user = await User.findOne({
+        $or: [{ googleId }, { email: normalizedEmail }],
+      });
+      if (!user) throw err;
+      if (user.googleId && user.googleId !== googleId) {
+        throw new AppError(
+          'This email is already linked to a different Google account.',
+          409,
+          { code: 'account_conflict' }
+        );
+      }
+      if (!user.googleId) {
+        user.googleId = googleId;
+        await user.save();
+      }
+    } else {
+      throw err;
+    }
+  }
+
+  await ensureDefaultWorkspaceForUser(user);
+  return user;
 }

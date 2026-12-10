@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -9,6 +9,14 @@ export const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+export function getGoogleAuthUrl(redirectPath = '/dashboard') {
+  const params = new URLSearchParams({
+    redirect: redirectPath,
+    origin: window.location.origin,
+  });
+  return `${API_BASE_URL}/auth/google?${params.toString()}`;
+}
 
 export function getErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
   if (error?.response?.data?.message) {

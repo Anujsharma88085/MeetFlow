@@ -53,9 +53,7 @@ export const updateProfileSchema = z.object({
 
 export const changePasswordSchema = z
   .object({
-    currentPassword: z
-      .string({ required_error: 'Current password is required' })
-      .min(1, 'Current password is required'),
+    currentPassword: z.string().optional().default(''),
     newPassword: z
       .string({ required_error: 'New password is required' })
       .min(8, 'New password must be at least 8 characters')
