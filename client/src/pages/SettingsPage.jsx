@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { PasswordInput } from '../components/common/PasswordInput';
+import { UserAvatar } from '../components/common/UserAvatar';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
@@ -28,13 +29,6 @@ export default function SettingsPage() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [updatingPassword, setUpdatingPassword] = useState(false);
-
-  const initials = (user?.name || 'U')
-    .split(' ')
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
 
   const handleSaveWorkspace = async (e) => {
     e.preventDefault();
@@ -117,6 +111,8 @@ export default function SettingsPage() {
     }
   };
 
+  const hasPassword = user?.hasPassword !== false;
+
   const handleUpdatePassword = async (e) => {
     e.preventDefault();
     if (newPassword.length < 8) {
@@ -131,14 +127,17 @@ export default function SettingsPage() {
     setUpdatingPassword(true);
     try {
       await api.patch('/auth/password', {
-        currentPassword,
+        ...(hasPassword ? { currentPassword } : {}),
         newPassword,
         confirmPassword,
       });
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      toast.success('Password updated successfully');
+      if (!hasPassword) {
+        setUser((prev) => (prev ? { ...prev, hasPassword: true } : prev));
+      }
+      toast.success(hasPassword ? 'Password updated successfully' : 'Password set successfully');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to update password'));
     } finally {
@@ -206,17 +205,7 @@ export default function SettingsPage() {
 
         {/* Profile Photo Upload */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-5 border-b border-slate-100">
-          {user?.profileImage ? (
-            <img
-              src={user.profileImage}
-              alt={user.name || 'Profile photo'}
-              className="w-16 h-16 rounded-full object-cover border border-slate-200 shrink-0"
-            />
-          ) : (
-            <div className="w-16 h-16 rounded-full bg-emerald-600 text-white text-lg font-semibold flex items-center justify-center shrink-0">
-              {initials}
-            </div>
-          )}
+          <UserAvatar src={user?.profileImage} name={user?.name} size="lg" />
 
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -303,35 +292,44 @@ export default function SettingsPage() {
 
       {/* Update Password */}
       <section className="bg-white rounded-xl border border-slate-200 p-6">
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
-            <Lock className="w-4 h-4" />
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+              <Lock className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                {hasPassword ? 'Update Password' : 'Set Password'}
+              </h2>
+              <p className="text-xs text-slate-500">
+                {hasPassword
+                  ? 'Change your account password. Use at least 8 characters.'
+                  : 'Add an email/password login alongside your Google account.'}
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">Update Password</h2>
-            <p className="text-xs text-slate-500">
-              Change your account password. Use at least 8 characters.
-            </p>
-          </div>
+          {user?.googleConnected && <Badge tone="emerald">Google Linked</Badge>}
         </div>
 
         <form onSubmit={handleUpdatePassword} className="space-y-4">
-          <div>
-            <label
-              htmlFor="currentPassword"
-              className="block text-sm font-medium text-slate-700 mb-1"
-            >
-              Current password
-            </label>
-            <PasswordInput
-              id="currentPassword"
-              required
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="••••••••"
-            />
-          </div>
+          {hasPassword && (
+            <div>
+              <label
+                htmlFor="currentPassword"
+                className="block text-sm font-medium text-slate-700 mb-1"
+              >
+                Current password
+              </label>
+              <PasswordInput
+                id="currentPassword"
+                required
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="••••••••"
+              />
+            </div>
+          )}
 
           <div className="grid sm:grid-cols-2 gap-4">
             <div>

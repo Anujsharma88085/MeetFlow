@@ -3,9 +3,11 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import LandingPage from '../pages/LandingPage';
 import LoginPage from '../pages/LoginPage';
+import SignupPage from '../pages/SignupPage';
 import SettingsPage from '../pages/SettingsPage';
 import ForgotPasswordPage from '../pages/ForgotPasswordPage';
 import ResetPasswordPage from '../pages/ResetPasswordPage';
+import { UserAvatar } from '../components/common/UserAvatar';
 import { AuthProvider } from '../context/AuthContext';
 import { api } from '../services/api';
 
@@ -41,9 +43,9 @@ describe('MeetFlow Frontend Pages', () => {
     expect(screen.getAllByText(/Get Started/i).length).toBeGreaterThan(0);
   });
 
-  it('renders LoginPage with password visibility eye toggle and forgot password link', async () => {
+  it('renders LoginPage with Google auth button, password visibility eye toggle, and forgot password link', async () => {
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/login?oauthError=cancelled']}>
         <AuthProvider>
           <LoginPage />
         </AuthProvider>
@@ -51,6 +53,11 @@ describe('MeetFlow Frontend Pages', () => {
     );
 
     await waitFor(() => expect(api.get).toHaveBeenCalled());
+    expect(
+      screen.getByRole('button', { name: /Continue with Google/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Google sign-in was cancelled\./i)).toBeInTheDocument();
+
     const passwordInput = screen.getByLabelText(/^Password$/i);
     expect(passwordInput).toHaveAttribute('type', 'password');
 
@@ -65,6 +72,21 @@ describe('MeetFlow Frontend Pages', () => {
       'href',
       '/forgot-password'
     );
+  });
+
+  it('renders SignupPage with Continue with Google button', async () => {
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <SignupPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(api.get).toHaveBeenCalled());
+    expect(
+      screen.getByRole('button', { name: /Continue with Google/i })
+    ).toBeInTheDocument();
   });
 
   it('renders SettingsPage with profile photo upload and password visibility toggles', async () => {
@@ -113,5 +135,16 @@ describe('MeetFlow Frontend Pages', () => {
     await waitFor(() => expect(api.get).toHaveBeenCalled());
     expect(screen.getByText(/Choose a new password/i)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Show password/i })).toHaveLength(2);
+  });
+
+  it('renders UserAvatar with default fallback when image is missing or fails to load', () => {
+    const { rerender } = render(<UserAvatar src={null} name="Anuj Kumar Sharma" />);
+    expect(screen.getByLabelText(/Anuj Kumar Sharma default avatar/i)).toHaveTextContent('AK');
+
+    rerender(<UserAvatar src="https://lh3.googleusercontent.com/broken.png" name="Anuj Sharma" />);
+    const img = screen.getByRole('img', { name: /Anuj Sharma/i });
+    expect(img).toHaveAttribute('referrerpolicy', 'no-referrer');
+    fireEvent.error(img);
+    expect(screen.getByLabelText(/Anuj Sharma default avatar/i)).toHaveTextContent('AS');
   });
 });

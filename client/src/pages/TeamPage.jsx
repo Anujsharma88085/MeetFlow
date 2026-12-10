@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { ConfirmDialog } from '../components/common/Modal';
+import { UserAvatar } from '../components/common/UserAvatar';
 import { EmptyState, ErrorState, LoadingSpinner } from '../components/common/StateViews';
 
 export default function TeamPage() {
@@ -137,22 +138,7 @@ export default function TeamPage() {
                   <tr key={m.id} className="hover:bg-slate-50/60">
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
-                        {m.profileImage ? (
-                          <img
-                            src={m.profileImage}
-                            alt={m.name}
-                            className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
-                          />
-                        ) : (
-                          <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-700 font-semibold text-xs flex items-center justify-center shrink-0">
-                            {m.name
-                              .split(' ')
-                              .map((n) => n[0])
-                              .join('')
-                              .slice(0, 2)
-                              .toUpperCase()}
-                          </div>
-                        )}
+                        <UserAvatar src={m.profileImage} name={m.name} size="md" />
                         <div>
                           <div className="font-medium text-slate-900">
                             {m.name}{' '}
