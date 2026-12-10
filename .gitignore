@@ -32,6 +32,8 @@ server/uploads/
 *.wav
 *.m4a
 *.mp4
+*.mov
+!Meetflow.mov
 *.webm
 *.ogg
 *.aac

@@ -6,6 +6,13 @@ MeetFlow is an end-to-end SaaS web application that transforms meeting audio rec
 
 ---
 
+## Demo
+
+- **Live Application:** [https://meetflow-frontend-d85q.onrender.com](https://meetflow-frontend-d85q.onrender.com)
+- **Demo Walkthrough Video:** [Watch MeetFlow Demo (Meetflow.mov)](./Meetflow.mov) ([GitHub Mirror](https://github.com/Anujsharma88085/MeetFlow/blob/main/Meetflow.mov))
+
+---
+
 ## 1. Key Features
 
 - **Secure Authentication, Profile & Multi-Workspace Isolation**
