@@ -8,10 +8,16 @@ MeetFlow is an end-to-end SaaS web application that transforms meeting audio rec
 
 ## 1. Key Features
 
-- **Secure Authentication & Multi-Workspace Isolation**
-  - Registration, login, logout, and persistent session restoration via HTTP-only JWT cookies.
-  - Automatic workspace creation on signup; role-based access control (`OWNER` vs `MEMBER`).
-  - Workspace member management by email with strict backend membership authorization on every route.
+- **Secure Authentication, Profile & Multi-Workspace Isolation**
+  - Registration, login, logout, password visibility toggles, and persistent HTTP-only JWT cookie sessions.
+  - Asynchronous password reset flow via `Nodemailer` (`Mailtrap` in development, `Gmail` in production) with SHA-256 hashed single-use tokens.
+  - Profile settings with Cloudinary avatar upload/removal and password update.
+  - Automatic workspace creation on signup and multi-workspace switching in the sidebar.
+- **Team Collaboration & Member Management**
+  - Workspace `OWNER`s can add any already-registered MeetFlow user by email via the **Team** page (`POST /api/workspaces/members`).
+  - Added teammates switch into the shared workspace from the sidebar workspace selector to view meetings, summaries, decisions, and tasks.
+  - Team membership powers **AI assignee matching** (matching Gemini's suggested names against workspace members) and restricts task assignment strictly to workspace members.
+  - Role-based access control (`OWNER` vs `MEMBER`) enforced on every backend route; owners can remove members at any time (`DELETE /api/workspaces/members/:userId`), immediately revoking workspace access.
 - **Audio Recording Upload & Cloud Storage**
   - Supports MP3, WAV, M4A, and WEBM recordings (configurable up to 25 MB).
   - Validates file extensions, MIME types, and file sizes; stores audio in Cloudinary.
@@ -77,11 +83,11 @@ MeetFlow/
 ├── client/
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── common/          # Badge, Button, Logo, Modal, StateViews
+│   │   │   ├── common/          # Badge, Button, Logo, Modal, PasswordInput, StateViews
 │   │   │   ├── layout/          # AppLayout, RouteGuards
 │   │   │   └── meetings/        # UploadMeetingModal
 │   │   ├── context/             # AuthContext
-│   │   ├── pages/               # Landing, Login, Signup, Dashboard, Meetings, MeetingDetails, Tasks, Team, Settings
+│   │   ├── pages/               # Landing, Login, Signup, ForgotPassword, ResetPassword, Dashboard, Meetings, MeetingDetails, Tasks, Team, Settings
 │   │   ├── services/            # Axios client & error helper
 │   │   ├── test/                # Frontend Vitest setup & tests
 │   │   ├── utils/               # Date, duration, byte formatters
@@ -98,8 +104,9 @@ MeetFlow/
 │   ├── routes/                  # REST API route definitions
 │   ├── services/                # Business logic & AI/Cloudinary integrations
 │   ├── tests/                   # Supertest + Vitest integration tests
-│   ├── utils/                   # AppError, asyncHandler, seed.js
+│   ├── utils/                   # AppError, asyncHandler, email.js, seed.js
 │   ├── validators/              # Zod request schemas
+│   ├── views/email/             # HTML email templates (passwordReset, welcome)
 │   ├── workers/                 # meetingWorker.js
 │   ├── app.js
 │   ├── server.js
@@ -116,8 +123,32 @@ MeetFlow/
 - **Node.js** `>= 20.x` and **npm** `>= 10.x`
 - **MongoDB Atlas**: Create a free M0 cluster, add a database user, configure Network Access (allow your IP or `0.0.0.0/0` for Render), and copy the `mongodb+srv://...` connection string.
 - **Groq API Key**: Create an account at [console.groq.com](https://console.groq.com) and generate an API key (`GROQ_API_KEY`).
-- **Google Gemini API Key**: Generate an API key in [Google AI Studio](https://aistudio.google.com) (`GEMINI_API_KEY`) and configure `GEMINI_MODEL` (e.g., `gemini-3.5-flash-lite`).
+- **Google Gemini API Key**: Generate an API key in [Google AI Studio](https://aistudio.google.com) (`GEMINI_API_KEY`) and configure `GEMINI_MODEL` (e.g., `gemini-3.5-flash-lite`) and optional `GEMINI_FALLBACK_MODELS`.
 - **Cloudinary**: Create a free account at [cloudinary.com](https://cloudinary.com) and copy `Cloud Name`, `API Key`, and `API Secret`.
+- **SMTP Email (Optional, for Forgot Password)**: Configure [Mailtrap](https://mailtrap.io) (`MAILTRAP_USER`, `MAILTRAP_PASS`) in development or Gmail App Password (`EMAIL_USERNAME`, `EMAIL_PASSWORD`) in production.
+
+---
+
+## 5.1 Team Collaboration & Role Permissions
+
+MeetFlow isolates all meetings, transcripts, and tasks per workspace and enforces role-based permissions on every API endpoint:
+
+| Capability | `OWNER` | `MEMBER` |
+| --- | --- | --- |
+| View workspace meetings, summaries, decisions & transcripts | Yes | Yes |
+| View workspace tasks & **My Tasks** | Yes | Yes |
+| Update status (`To Do` → `In Progress` → `Completed`) on own assigned tasks | Yes | Yes |
+| Rename workspace & add/remove registered members by email | Yes | No |
+| Upload, edit transcript, regenerate AI insights, retry, or delete meetings | Yes | No |
+| Review, edit, confirm, or reject AI-extracted action items | Yes | No |
+| Edit any task or delete confirmed tasks | Yes | No |
+
+### Typical Team Workflow
+1. Teammates register their own MeetFlow accounts.
+2. The workspace `OWNER` opens **Team** and adds teammates by their registered email address.
+3. Added members select the shared workspace from the top-left **Workspace switcher** in the sidebar.
+4. When a meeting is processed, Gemini's `suggestedAssigneeName` is automatically compared against the workspace's member list during human review.
+5. The `OWNER` confirms and assigns tasks to teammates, who then track and update their task statuses in **Tasks**.
 
 ---
 
@@ -141,6 +172,14 @@ GEMINI_FALLBACK_MODELS=gemini-3.5-flash,gemini-3-flash-preview
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
+APP_NAME=MeetFlow
+EMAIL_FROM=noreply@meetflow.app
+MAILTRAP_HOST=sandbox.smtp.mailtrap.io
+MAILTRAP_PORT=587
+MAILTRAP_USER=
+MAILTRAP_PASS=
+EMAIL_USERNAME=
+EMAIL_PASSWORD=
 MAX_AUDIO_SIZE_MB=25
 ```
 
@@ -224,8 +263,13 @@ cd client && npm run build
 | **Auth** | `POST /api/auth/register` | Register user + auto-create workspace |
 | | `POST /api/auth/login` | Login and set HTTP-only JWT cookie |
 | | `POST /api/auth/logout` | Clear auth cookie |
+| | `POST /api/auth/forgot-password` | Queue async password reset email |
+| | `POST /api/auth/reset-password/:token` | Reset password with token & sign in |
 | | `GET /api/auth/me` | Current user, active workspace, and workspaces |
 | | `PATCH /api/auth/profile` | Update user name and job title |
+| | `POST /api/auth/profile/avatar` | Upload/replace profile photo (Cloudinary) |
+| | `DELETE /api/auth/profile/avatar` | Remove profile photo |
+| | `PATCH /api/auth/password` | Update account password |
 | **Workspaces** | `GET /api/workspaces` | List user workspaces |
 | | `POST /api/workspaces/switch` | Switch active workspace |
 | | `GET /api/workspaces/current` | Active workspace details |
