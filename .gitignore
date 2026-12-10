@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+server/.env
+server/.env.*
+!server/.env.example
+client/.env
+client/.env.*
+!client/.env.example
+
+# Build outputs
+client/dist/
+dist/
+build/
+
+# Python / Demo audio generator
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Uploaded or generated audio/media files
+server/uploads/
+*.mp3
+!meetflow-audio/meetflow_demo.mp3
+*.wav
+*.m4a
+*.mp4
+*.webm
+*.ogg
+*.aac
+
+# Keys & IDE
+*.pem
+*.key
+.vscode/
+.idea/
+
+# Logs & OS
+*.log
+logs/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+coverage/
+tmp/
+uploads/
