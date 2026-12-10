@@ -172,6 +172,9 @@ GEMINI_FALLBACK_MODELS=gemini-3.5-flash,gemini-3-flash-preview
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_CALLBACK_URL=http://localhost:5000/api/auth/google/callback
 APP_NAME=MeetFlow
 EMAIL_FROM=noreply@meetflow.app
 MAILTRAP_HOST=sandbox.smtp.mailtrap.io
@@ -263,6 +266,8 @@ cd client && npm run build
 | **Auth** | `POST /api/auth/register` | Register user + auto-create workspace |
 | | `POST /api/auth/login` | Login and set HTTP-only JWT cookie |
 | | `POST /api/auth/logout` | Clear auth cookie |
+| | `GET /api/auth/google` | Initiate Google OAuth 2.0 flow |
+| | `GET /api/auth/google/callback` | Verify Google callback & issue HTTP-only JWT cookie |
 | | `POST /api/auth/forgot-password` | Queue async password reset email |
 | | `POST /api/auth/reset-password/:token` | Reset password with token & sign in |
 | | `GET /api/auth/me` | Current user, active workspace, and workspaces |

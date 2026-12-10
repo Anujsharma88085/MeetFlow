@@ -4,6 +4,8 @@ import {
   deleteAvatar,
   forgotPassword,
   getMe,
+  handleGoogleCallback,
+  initiateGoogleAuth,
   login,
   logout,
   register,
@@ -29,6 +31,8 @@ const router = Router();
 router.post('/register', authLimiter, validateBody(registerSchema), register);
 router.post('/login', authLimiter, validateBody(loginSchema), login);
 router.post('/logout', logout);
+router.get('/google', authLimiter, initiateGoogleAuth);
+router.get('/google/callback', authLimiter, handleGoogleCallback);
 router.post(
   '/forgot-password',
   authLimiter,
